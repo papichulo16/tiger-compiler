@@ -335,7 +335,7 @@ static Temp_temp munch_exp_op(T_exp e) {
   oper = malloc(oper_sz);
   snprintf(oper, oper_sz, "%s `d0, %s", mnemonic, src);
 
-  emit(AS_Move(oper, L(r, NULL), list));
+  emit(AS_Move(oper, L(r, NULL), L(r,list)));
 
 out:
   if (right->kind == T_CONST)

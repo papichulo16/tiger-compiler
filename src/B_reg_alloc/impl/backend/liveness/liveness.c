@@ -92,10 +92,7 @@ static bool live_run_eq(G_nodeList blocks, Temp_tempList* ind, Temp_tempList* ou
   return live_set_equal(fg_in(n), ind[idx]) && live_set_equal(fg_out(n), outd[idx]) && live_run_eq(blocks->tail, ind, outd, idx+1); 
 }
 
-Temp_temp live_gtemp(G_node n) {
-
-  return G_nodeInfo(n);
-}
+Temp_temp live_gtemp(G_node n) { return G_nodeInfo(n); }
 
 static G_node live_get_temp_node(G_graph ig, Temp_temp t) {
 

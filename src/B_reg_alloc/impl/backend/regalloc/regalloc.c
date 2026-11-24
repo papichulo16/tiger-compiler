@@ -12,11 +12,6 @@
 // rax, rbx, r10, r11, r12, r13, r14, r15
 #define X86_K_REGS 8
 
-struct reg_list {
-  char* reg;
-  struct reg_list* next;
-};
-
 struct reg_list* g_regs = NULL;
 
 static void* ra_malloc(size_t s) {
@@ -124,11 +119,14 @@ struct ra_result* ra_reg_alloc(AS_instrList il) {
   if (!lg)
     return NULL;
 
-  ra = ra_init_object(il);
-  col = col_color(lg->graph, ra->coloring, regs_x86_regs());
-
   regs_alloc_x86_regs();
-  x86_reg_alloc(ra->il, ra->coloring);
+  ra = ra_init_object(il);
+  col = col_color(lg->graph, g_regs);
+
+  if (col->spills)
+    return NULL;
+
+  ra->coloring = Temp_layerMap(col->coloring, ra->coloring);
 
   return ra;
 }

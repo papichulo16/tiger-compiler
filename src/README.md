@@ -1,0 +1,1 @@
+idk why i did it like this, I just started following chapter by chapter and copying the files over for every chapter because the book's given files used to overlap. then it became a sunk cost fallacy thing, i swear i know how to use version control
