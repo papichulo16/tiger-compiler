@@ -13,8 +13,7 @@
 #include "assem.h"
 #include "codegen.h"
 #include "graph.h"
-#include "flowgraph.h"
-#include "liveness.h"
+#include "regalloc.h"
 
 static void comp_err(void) {
 
@@ -22,14 +21,17 @@ static void comp_err(void) {
   exit(-1);
 }
 
-static void main_print_instrs(FILE* out, AS_instrList instrs) {
+static void main_print_instrs(FILE* out, struct ra_result* ra) {
+
+  AS_instrList instrs = ra->il;
+  Temp_map color = ra->coloring;
 
   for (; instrs; instrs = instrs->tail) {
 
     if (instrs->head->kind != I_LABEL)
       fprintf(out, "    ");
 
-    AS_print(out, instrs->head, Temp_name());
+    AS_print(out, instrs->head, color);
     fprintf(out, "\n");
   }
 }
@@ -38,19 +40,16 @@ static void main_do_proc(FILE* out, Temp_label label, T_stm body) {
 
   T_stmList stms = C_traceSchedule(C_basicBlocks(C_linearize(body)));
   AS_instrList instr_list = codegen(stms);
-  G_graph fun_graph = fg_assem_instr_flowgraph(instr_list);
-  struct live_graph* lg = live_liveness(fun_graph);
+  struct ra_result* ra = ra_reg_alloc(instr_list);
 
-  //fprintf(out, "BEGIN %s\n", Temp_labelstring(label));
+  if (!ra) {
+
+    printf("reg alloc bad noooo\n");
+    return;
+  }
+
   fprintf(out, "\n");
-
-  //fprintf(out, "IR\n");
-  //printStmList(out, stms);
-
-  //fprintf(out, "\nASM\n");
-  main_print_instrs(out, instr_list);
-
-  //fprintf(out, "END %s\n\n", Temp_labelstring(label));
+  main_print_instrs(out, ra);
 }
 
 static void main_emit_frags(FILE* out, trans_frag_list_t* frags) {
