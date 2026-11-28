@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "util.h"
 #include "errormsg.h"
@@ -52,16 +53,38 @@ static void main_do_proc(FILE* out, Temp_label label, T_stm body) {
   main_print_instrs(out, ra);
 }
 
+static void main_emit_str(FILE* out, Temp_label label, char* str) {
+
+  size_t len = strlen(str);
+
+  fprintf(out, "section .data\n");
+  fprintf(out, "%s:\n", Temp_labelstring(label));
+  fprintf(out, "    dd %zu\n", len);
+
+  if (!len)
+    return;
+
+  fprintf(out, "    db ");
+
+  for (size_t i = 0; i < len; i++)
+    fprintf(out, i ? ", %u" : "%u", (unsigned char)str[i]);
+
+  fprintf(out, "\n");
+}
+
 static void main_emit_frags(FILE* out, trans_frag_list_t* frags) {
 
   for (; frags; frags = frags->tail) {
 
     trans_frag_t* f = frags->head;
 
-    if (f->kind == TRANS_PROC_FRAG)
+    if (f->kind == TRANS_PROC_FRAG) {
+
+      fprintf(out, "section .text\n");
       main_do_proc(out, f->u.proc.label, f->u.proc.body);
+    }
     else
-      fprintf(out, "%s: \"%s\"\n", Temp_labelstring(f->u.str.label), f->u.str.str);
+      main_emit_str(out, f->u.str.label, f->u.str.str);
   }
 }
 
@@ -96,6 +119,10 @@ int main(int argc, char** argv) {
     perror(outfile);
     exit(1);
   }
+
+  fprintf(out, "section .text\n");
+  fprintf(out, "global tigermain\n");
+  fprintf(out, "extern print, flush, getchar, ord, chr, size, substring, concat, not, exit, initArray, allocRecord, stringEqual\n");
 
   main_emit_frags(out, frags);
 

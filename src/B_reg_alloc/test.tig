@@ -7,5 +7,7 @@ in
 
   x := x + y + 1;
 
+  print("hello world");
+
 end
 

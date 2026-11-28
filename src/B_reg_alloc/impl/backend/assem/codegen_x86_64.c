@@ -298,7 +298,7 @@ static Temp_temp munch_exp_op(T_exp e) {
 
   //emit(AS_Move("mov `d0, `s0", L(r, NULL), L(munch_exp(left), NULL)));
   r = munch_exp(left);
-  src = munch_operand(right, "`s0", &list);
+  src = munch_operand(right, "`s1", &list);
 
   switch (op) {
 
@@ -416,6 +416,7 @@ static char* deref_offsets(T_exp* addr) {
 
     reg = malloc(CONST_SZ_MAX_BYTES);
     snprintf(reg, CONST_SZ_MAX_BYTES, "%d", op->u.OP.right->u.CONST);
+    using_tmp = true;
 
   }  else if (!reg) {
 

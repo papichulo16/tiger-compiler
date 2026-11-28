@@ -1,5 +1,9 @@
-#undef __STDC__
+#define getchar stdio_getchar
 #include <stdio.h>
+#include <stdlib.h>
+#undef getchar
+
+int tigermain(int static_link);
 
 
 int *initArray(int size, int init)
@@ -30,6 +34,8 @@ int stringEqual(struct string *s, struct string *t)
 void print(struct string *s)
 {int i; unsigned char *p=s->chars;
  for(i=0;i<s->length;i++,p++) putchar(*p);
+
+ putchar('\n');
 }
 
 void flush()
@@ -99,8 +105,6 @@ struct string *concat(struct string *a, struct string *b)
 int not(int i)
 { return !i;
 }
-
-#undef getchar
 
 struct string *getchar()
 {int i=getc(stdin);

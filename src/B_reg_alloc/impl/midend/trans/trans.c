@@ -16,7 +16,7 @@ char* regs[] = { "r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9" };
 
 static char* g_stdlib_names[] = {
   "print", "flush", "getchar", "ord", "chr",
-  "size", "substring", "concat", "not", "exit", "__ALLOC"
+  "size", "substring", "concat", "not", "exit", "allocRecord"
 };
 
 static int g_stdlib_param_counts[] = {
@@ -448,7 +448,7 @@ void trans_alloc_exp(trans_t* t, T_exp e) {
   TRANS_SEM_ERR_RET();
 
   trans_funcall_param(t, 0, T_Seq(NULL, T_Exp(e)));
-  trans_funcall(t, S_Symbol("__ALLOC"));
+  trans_funcall(t, S_Symbol("allocRecord"));
 }
 
 // the record ptr is in a tmp while i populate the rec
