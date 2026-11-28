@@ -133,10 +133,6 @@ static Temp_temp munch_exp_name(T_exp e) {
   return r;
 }
 
-Temp_label g_true_block = NULL;
-Temp_label g_false_block = NULL;
-bool g_clr_block = true;
-
 // idiv only divides rdx:rax
 static void munch_exp_div(Temp_temp r, Temp_temp divisor) {
 
@@ -169,106 +165,167 @@ out:
   return divisor;
 }
 
-static void flip_op(T_exp e)  {
+static char* label_instr(Temp_label l) {
 
-  T_op op;
+  size_t sz = strlen(Temp_labelstring(l)) + 2;
+  char* instr = malloc(sz);
 
-  if (e->kind != T_OP)
-    return;
+  snprintf(instr, sz, "%s:", Temp_labelstring(l));
 
-  op = e->u.OP.op;
-
-  if (op == T_eq)
-    e->u.OP.op = T_ne;
-  else if (op == T_ne)
-    e->u.OP.op = T_eq;
-  else if (op == T_lt)
-    e->u.OP.op = T_ge;
-  else if (op == T_ge)
-    e->u.OP.op = T_lt;
-  else if (op == T_gt)
-    e->u.OP.op = T_le;
-  else if (op == T_le)
-    e->u.OP.op = T_gt;
-  else if (op == T_ult)
-    e->u.OP.op = T_uge;
-  else if (op == T_uge)
-    e->u.OP.op = T_ult;
-  else if (op == T_ugt)
-    e->u.OP.op = T_ule;
-  else if (op == T_ule)
-    e->u.OP.op = T_ugt;
+  return instr;
 }
 
-static Temp_temp munch_exp_op_bool(T_exp e) {
+static char* cond_jump_mnemonic(T_op op) {
 
-  Temp_temp r = NULL;
-  T_exp left = e->u.OP.left;
-  T_exp right = e->u.OP.right;
-  T_op op = e->u.OP.op;
-  bool clr;
+  char* mnemonic = NULL;
 
-  if (!g_true_block || !g_false_block) {
+  switch (op) {
 
-    fprintf(stderr, "conditional jump error\n");
-    exit(-1);
-  }
-
-  if (op == T_and) {
-
-    flip_op(left);
-    flip_op(right);
-  }
-
-  if (op == T_and || op == T_or) {
-
-    clr = g_clr_block;
-    g_clr_block = false;
-
-    munch_exp(left);
-    munch_exp(right);
-
-    g_clr_block = clr;
-
-    goto end;
-  }
-
-  r = munch_exp(left);
-  emit(AS_Move("cmp `s0, `s1", NULL, L(r, L(munch_exp(right), NULL))));
-
-  switch(op) {
     case T_eq:
-      emit(AS_Oper(strcat_malloc("je ", Temp_labelstring(g_true_block)), NULL, NULL, AS_Targets(LL(g_true_block, LL(g_false_block, NULL)))));
+
+      mnemonic = "je ";
       break;
 
     case T_ne:
-      emit(AS_Oper(strcat_malloc("jne ", Temp_labelstring(g_true_block)), NULL, NULL, AS_Targets(LL(g_true_block, LL(g_false_block, NULL)))));
+
+      mnemonic = "jne ";
       break;
 
     case T_lt:
-      emit(AS_Oper(strcat_malloc("jl ", Temp_labelstring(g_true_block)), NULL, NULL, AS_Targets(LL(g_true_block, LL(g_false_block, NULL)))));
+
+      mnemonic = "jl ";
       break;
 
     case T_gt:
-      emit(AS_Oper(strcat_malloc("jg ", Temp_labelstring(g_true_block)), NULL, NULL, AS_Targets(LL(g_true_block, LL(g_false_block, NULL)))));
+
+      mnemonic = "jg ";
       break;
 
     case T_le:
-      emit(AS_Oper(strcat_malloc("jle ", Temp_labelstring(g_true_block)), NULL, NULL, AS_Targets(LL(g_true_block, LL(g_false_block, NULL)))));
+
+      mnemonic = "jle ";
       break;
 
     case T_ge:
-      emit(AS_Oper(strcat_malloc("jge ", Temp_labelstring(g_true_block)), NULL, NULL, AS_Targets(LL(g_true_block, LL(g_false_block, NULL)))));
+
+      mnemonic = "jge ";
+      break;
+
+    case T_ult:
+
+      mnemonic = "jb ";
+      break;
+
+    case T_ule:
+
+      mnemonic = "jbe ";
+      break;
+
+    case T_ugt:
+
+      mnemonic = "ja ";
+      break;
+
+    case T_uge:
+
+      mnemonic = "jae ";
+      break;
+
+    default:
       break;
   }
 
-end:
-  if (g_clr_block) {
+  return mnemonic;
+}
 
-    g_true_block = NULL;
-    g_false_block = NULL;
+static void munch_cond_jump(char* mnemonic, Temp_label to) {
+
+  Temp_label next = Temp_newlabel();
+
+  emit(AS_Oper(strcat_malloc(mnemonic, Temp_labelstring(to)), NULL, NULL, AS_Targets(LL(to, LL(next, NULL)))));
+  emit(AS_Label(label_instr(next), next));
+}
+
+static void munch_cond(T_exp e, Temp_label to, bool sense);
+
+static void munch_cond_rel(T_exp e, Temp_label to, bool sense) {
+
+  T_op op = sense ? e->u.OP.op : T_notRel(e->u.OP.op);
+  Temp_temp left = munch_exp(e->u.OP.left);
+  Temp_temp right = munch_exp(e->u.OP.right);
+
+  emit(AS_Move("cmp `s0, `s1", NULL, L(left, L(right, NULL))));
+  munch_cond_jump(cond_jump_mnemonic(op), to);
+}
+
+static void munch_cond_and_or(T_exp e, Temp_label to, bool sense) {
+
+  bool is_and = e->u.OP.op == T_and;
+  Temp_label skip;
+
+  if (is_and != sense) {
+
+    munch_cond(e->u.OP.left, to, sense);
+    munch_cond(e->u.OP.right, to, sense);
+    goto out;
   }
 
+  skip = Temp_newlabel();
+  munch_cond(e->u.OP.left, skip, !sense);
+  munch_cond(e->u.OP.right, to, sense);
+  emit(AS_Label(label_instr(skip), skip));
+
+out:
+  return;
+}
+
+static void munch_cond_value(T_exp e, Temp_label to, bool sense) {
+
+  emit(AS_Move("cmp `s0, 0", NULL, L(munch_exp(e), NULL)));
+  munch_cond_jump(sense ? "jne " : "je ", to);
+}
+
+static void munch_cond(T_exp e, Temp_label to, bool sense) {
+
+  bool is_op = e->kind == T_OP;
+  T_op op = is_op ? e->u.OP.op : T_plus;
+
+  if (is_op && (op == T_and || op == T_or))
+    munch_cond_and_or(e, to, sense);
+  else if (is_op && op == T_eq && !e->u.OP.right)
+    munch_cond(e->u.OP.left, to, !sense);
+  else if (is_op && op >= T_eq)
+    munch_cond_rel(e, to, sense);
+  else
+    munch_cond_value(e, to, sense);
+}
+
+static Temp_temp munch_exp_bool_value(T_exp e) {
+
+  Temp_temp r = Temp_newtemp();
+  Temp_label tr = Temp_newlabel();
+
+  emit(AS_Move("mov `d0, 1", L(r, NULL), NULL));
+  munch_cond(e, tr, true);
+  emit(AS_Move("mov `d0, 0", L(r, NULL), NULL));
+  emit(AS_Label(label_instr(tr), tr));
+
+  return r;
+}
+
+static Temp_temp munch_exp_op_left(T_exp left) {
+
+  Temp_temp r = munch_exp(left);
+  Temp_temp copy;
+
+  if (left->kind != T_TEMP)
+    goto out;
+
+  copy = Temp_newtemp();
+  emit(AS_Move("mov `d0, `s0", L(copy, NULL), L(r, NULL)));
+  r = copy;
+
+out:
   return r;
 }
 
@@ -284,20 +341,11 @@ static Temp_temp munch_exp_op(T_exp e) {
   char* mnemonic = NULL;
   size_t oper_sz;
 
-  switch (op) {
-    case T_and:
-    case T_or:
-    case T_eq:
-    case T_ne:
-    case T_lt:
-    case T_gt:
-    case T_le:
-    case T_ge:
-      return munch_exp_op_bool(e);
-  }
+  if (op == T_and || op == T_or || op >= T_eq)
+    return munch_exp_bool_value(e);
 
   //emit(AS_Move("mov `d0, `s0", L(r, NULL), L(munch_exp(left), NULL)));
-  r = munch_exp(left);
+  r = munch_exp_op_left(left);
   src = munch_operand(right, "`s1", &list);
 
   switch (op) {
@@ -353,6 +401,29 @@ static void munch_call_params(T_stmList args) {
   munch_stm(args->head);
 }
 
+static char* g_call_saved_regs[] = { "rbx", "r10", "r11", "r12", "r13", "r14", "r15" };
+
+#define CALL_SAVED_REGS_COUNT (sizeof(g_call_saved_regs) / sizeof(*g_call_saved_regs))
+
+static void munch_call_save_regs(void) {
+
+  for (size_t i = 0; i < CALL_SAVED_REGS_COUNT; i++)
+    emit(AS_Oper(strcat_malloc("push ", g_call_saved_regs[i]), NULL, NULL, NULL));
+
+  emit(AS_Oper("mov rax, rsp", NULL, NULL, NULL));
+  emit(AS_Oper("and rsp, -16", NULL, NULL, NULL));
+  emit(AS_Oper("push rax", NULL, NULL, NULL));
+  emit(AS_Oper("push rax", NULL, NULL, NULL));
+}
+
+static void munch_call_restore_regs(void) {
+
+  emit(AS_Oper("mov rsp, qword [rsp]", NULL, NULL, NULL));
+
+  for (size_t i = CALL_SAVED_REGS_COUNT; i > 0; i--)
+    emit(AS_Oper(strcat_malloc("pop ", g_call_saved_regs[i - 1]), NULL, NULL, NULL));
+}
+
 static Temp_temp munch_exp_call(T_exp e) {
 
   T_exp fun = e->u.CALL.fun;
@@ -373,7 +444,9 @@ static Temp_temp munch_exp_call(T_exp e) {
   snprintf(buf, buf_sz, "call %s", Temp_labelstring(fun->u.NAME));
 
   munch_call_params(args);
+  munch_call_save_regs();
   emit(AS_Oper(buf, NULL, NULL, NULL));
+  munch_call_restore_regs();
   emit(AS_Move("mov `d0, rax", L(r, NULL), NULL));
 
   return r;
@@ -576,6 +649,31 @@ static void munch_mov_oper_types(T_exp* dst, T_exp* src, char** fstr) {
   }
 }
 
+static void munch_stm_move_mem(T_exp dst, T_exp src) {
+
+  char* fstr = "mov %s, %s";
+  char* addr_reg;
+  char* src_reg;
+  char* instr;
+  Temp_tempList addr_list = NULL;
+  Temp_tempList src_list = NULL;
+
+  munch_mov_oper_types(&dst, &src, &fstr);
+
+  src_reg = munch_operand(src, "`s0", &src_list);
+  addr_reg = munch_operand(dst, src_list ? "`s1" : "`s0", &addr_list);
+
+  if (src_list)
+    src_list->tail = addr_list;
+  else
+    src_list = addr_list;
+
+  instr = malloc(strlen(fstr) + strlen(addr_reg) + strlen(src_reg) + 1);
+  sprintf(instr, fstr, addr_reg, src_reg);
+
+  emit(AS_Move(instr, NULL, src_list));
+}
+
 static void munch_stm_move(T_stm s) {
 
   T_exp dst = s->u.MOVE.dst;
@@ -587,6 +685,12 @@ static void munch_stm_move(T_stm s) {
   Temp_tempList dst_list = NULL;
   Temp_tempList src_list = NULL;
 
+  if (dst && dst->kind == T_MEM) {
+
+    munch_stm_move_mem(dst, src);
+    goto out;
+  }
+
   munch_mov_oper_types(&dst, &src, &fstr);
 
   dst_reg = munch_operand(dst, "`d0", &dst_list);
@@ -596,17 +700,14 @@ static void munch_stm_move(T_stm s) {
   sprintf(instr, fstr, dst_reg, src_reg);
 
   emit(AS_Move(instr, dst_list, src_list));
+
+out:
+  return;
 }
 
 static void munch_stm_cjump(T_stm s) {
 
-  T_exp cond = s->u.CJUMP.cond;
-  Temp_label tr = s->u.CJUMP.tr;
-  Temp_label fa = s->u.CJUMP.fa;
-
-  g_true_block = tr;
-  g_false_block = fa;
-  munch_exp(cond);
+  munch_cond(s->u.CJUMP.cond, s->u.CJUMP.tr, true);
 }
 
 static void munch_stm(T_stm s) {

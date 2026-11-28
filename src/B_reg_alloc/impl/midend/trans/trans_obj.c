@@ -253,6 +253,9 @@ void trans_append_child(trans_t* parent, trans_t* child) {
   TRANS_SEM_ERR_RET();
 
   parent->ir = T_Seq(parent->ir, child->ir);
+
+  if (child->frame->shared && child->frame->stack_size > parent->frame->stack_size)
+    parent->frame->stack_size = child->frame->stack_size;
 }
 
 void trans_add_formal(trans_t* t, S_symbol s) {

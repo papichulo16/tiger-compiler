@@ -1,3 +1,6 @@
 tiger
 build/
 *.o
+*.tig.s
+*.out
+

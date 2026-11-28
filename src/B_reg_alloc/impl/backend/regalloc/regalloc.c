@@ -9,8 +9,8 @@
 #include "liveness.h"
 #include "regalloc.h"
 
-// rax, rbx, r10, r11, r12, r13, r14, r15
-#define X86_K_REGS 8
+// rbx, r10, r11, r12, r13, r14, r15
+#define X86_K_REGS 7
 
 struct reg_list* g_regs = NULL;
 
@@ -38,9 +38,9 @@ static struct reg_list* reg_list(char* reg, struct reg_list* next) {
 
 static void regs_alloc_x86_regs() {
 
-  g_regs = reg_list("rax", reg_list("rbx", reg_list("r10", 
-          reg_list("r11", reg_list("r12", reg_list("r13", 
-                reg_list("r14", reg_list("r15", NULL))))))));
+  g_regs = reg_list("rbx", reg_list("r10", reg_list("r11",
+          reg_list("r12", reg_list("r13", reg_list("r14",
+                reg_list("r15", NULL)))))));
 }
 
 static Temp_tempList regs_x86_regs() {

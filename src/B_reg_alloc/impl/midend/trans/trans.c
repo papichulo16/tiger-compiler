@@ -16,12 +16,14 @@ char* regs[] = { "r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9" };
 
 static char* g_stdlib_names[] = {
   "print", "flush", "getchar", "ord", "chr",
-  "size", "substring", "concat", "not", "exit", "allocRecord"
+  "size", "substring", "concat", "not", "exit", "allocRecord",
+  "stringEqual"
 };
 
 static int g_stdlib_param_counts[] = {
   1, 0, 0, 1, 1,
-  1, 3, 2, 1, 1, 1
+  1, 3, 2, 1, 1, 1,
+  2
 };
 
 #define STDLIB_FUN_COUNT (sizeof(g_stdlib_names) / sizeof(*g_stdlib_names))
@@ -183,6 +185,19 @@ void trans_oper_exp(trans_t* t, A_oper ast_oper, T_exp left, T_exp right) {
     return;
 
   t->ir = T_Seq(t->ir, T_Exp(T_Op(trans_oper_ir(ast_oper), left, right)));
+}
+
+void trans_str_cmp_exp(trans_t* t, A_oper ast_oper, T_exp left, T_exp right) {
+
+  TRANS_SEM_ERR_RET();
+
+  if (!left || !right)
+    return;
+
+  trans_funcall_param(t, 0, T_Seq(NULL, T_Exp(left)));
+  trans_funcall_param(t, 1, T_Seq(NULL, T_Exp(right)));
+  trans_funcall(t, S_Symbol("stringEqual"));
+  trans_oper_exp(t, ast_oper, trans_pop_exp(t), T_Const(1));
 }
 
 void trans_arr_idx(trans_t* t) {
@@ -522,6 +537,28 @@ void trans_if(trans_t* t, T_exp iff, T_stm then, T_stm elsee) {
   TRANS_SEM_ERR_RET();
 
   t->ir = T_Seq(t->ir, stm_if(iff, then, elsee));
+}
+
+T_stm trans_pop_if_branch(trans_t* t, Temp_temp r) {
+
+  T_stm s = NULL;
+  T_exp e;
+
+  TRANS_SEM_ERR_RET(NULL);
+
+  if (!r) {
+
+    s = trans_pop_stm(t);
+    goto out;
+  }
+
+  e = trans_pop_exp(t);
+
+  if (e)
+    s = T_Move(T_Temp(r), e);
+
+out:
+  return s;
 }
 
 void trans_break(trans_t* t) {

@@ -261,6 +261,13 @@ Ty_ty sem_trans_call_exp(trans_t* tr, A_exp e) {
   return t;
 }
 
+static bool sem_op_is_str_cmp(A_oper oper, Ty_ty left) {
+
+  Ty_ty actual = sem_sym_ty_actual(left);
+
+  return (oper == A_eqOp || oper == A_neqOp) && actual && actual->kind == Ty_string;
+}
+
 Ty_ty sem_trans_op_exp(trans_t* tr, A_exp e) {
 
   Ty_ty left;
@@ -277,7 +284,10 @@ Ty_ty sem_trans_op_exp(trans_t* tr, A_exp e) {
   if (!oper_types_ok(e->u.op.oper, left, right))
     EM_semantic_error(e->pos, "invalid operation on type");
 
-  trans_oper_exp(tr, e->u.op.oper, src, dst);
+  if (sem_op_is_str_cmp(e->u.op.oper, left))
+    trans_str_cmp_exp(tr, e->u.op.oper, src, dst);
+  else
+    trans_oper_exp(tr, e->u.op.oper, src, dst);
 
   return Ty_Int();
 }
@@ -344,6 +354,7 @@ Ty_ty sem_trans_if_exp(trans_t* tr, A_exp e) {
   T_exp test = NULL;
   T_stm if_body = NULL;
   T_stm else_body = NULL;
+  Temp_temp r = NULL;
 
   if (!sem_sym_ty_eq(Ty_Int(), sem_trans_exp(tr, e->u.iff.test)))
     EM_semantic_error(e->pos, "invalid if test type");
@@ -351,7 +362,11 @@ Ty_ty sem_trans_if_exp(trans_t* tr, A_exp e) {
   test = trans_pop_exp(tr);
 
   then_ty = sem_trans_exp(tr, e->u.iff.then);
-  if_body = trans_pop_stm(tr);
+
+  if (e->u.iff.elsee && !sem_sym_ty_eq(Ty_Void(), then_ty))
+    r = Temp_newtemp();
+
+  if_body = trans_pop_if_branch(tr, r);
 
   if (!e->u.iff.elsee) {
 
@@ -362,7 +377,7 @@ Ty_ty sem_trans_if_exp(trans_t* tr, A_exp e) {
   }
 
   else_ty = sem_trans_exp(tr, e->u.iff.elsee);
-  else_body = trans_pop_stm(tr);
+  else_body = trans_pop_if_branch(tr, r);
   t = then_ty;
 
   if (!sem_sym_ty_eq(then_ty, else_ty))
@@ -373,6 +388,9 @@ Ty_ty sem_trans_if_exp(trans_t* tr, A_exp e) {
 
 out:
   trans_if(tr, test, if_body, else_body);
+
+  if (r)
+    trans_temp_exp(tr, r);
 
   return t;
 }

@@ -5,9 +5,10 @@ let
 
 in
 
-  x := x + y + 1;
+  if (x < y & x > 9) then
+    print("balls");
 
-  print("hello world");
+  print("yo");
 
 end
 

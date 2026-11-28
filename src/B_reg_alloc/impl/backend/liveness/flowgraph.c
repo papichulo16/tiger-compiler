@@ -305,6 +305,8 @@ static G_node fg_add_instr_node(G_graph g, AS_instrList cur) {
   node->label = cur->head->kind == I_LABEL ? cur->head->u.LABEL.label : NULL;
   node->start = cur;
   node->end = cur;
+  node->in = NULL;
+  node->out = NULL;
   fg_init_instr_temps(node, cur->head);
 
   return G_Node(g, node);
