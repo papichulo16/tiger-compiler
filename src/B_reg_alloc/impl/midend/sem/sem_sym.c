@@ -432,6 +432,7 @@ void sem_sym_std_add(S_table symtab) {
   Ty_ty v = Ty_Void();
 
   fun_enter(symtab, S_Symbol("print"), v, std_param(s, NULL));
+  fun_enter(symtab, S_Symbol("print_int"), v, std_param(i, NULL));
   fun_enter(symtab, S_Symbol("flush"), v, NULL);
   fun_enter(symtab, S_Symbol("getchar"), s, NULL);
   fun_enter(symtab, S_Symbol("ord"), i, std_param(s, NULL));

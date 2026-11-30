@@ -17,13 +17,13 @@ char* regs[] = { "r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9" };
 static char* g_stdlib_names[] = {
   "print", "flush", "getchar", "ord", "chr",
   "size", "substring", "concat", "not", "exit", "allocRecord",
-  "stringEqual"
+  "stringEqual", "print_int"
 };
 
 static int g_stdlib_param_counts[] = {
   1, 0, 0, 1, 1,
   1, 3, 2, 1, 1, 1,
-  2
+  2, 1
 };
 
 #define STDLIB_FUN_COUNT (sizeof(g_stdlib_names) / sizeof(*g_stdlib_names))

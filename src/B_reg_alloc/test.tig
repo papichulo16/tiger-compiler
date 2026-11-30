@@ -1,14 +1,15 @@
 let
 
-  var x := 10
-  var y := 12
-
+  function factorial (a : int) : int = (
+    if a = 0 then 1 
+    else 
+      a * factorial(a-1)
+  )
+  
 in
 
-  if (x < y & x > 9) then
-    print("balls");
-
-  print("yo");
+  print("factorial:");
+  print_int(factorial(4));
 
 end
 

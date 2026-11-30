@@ -31,6 +31,10 @@ int stringEqual(struct string *s, struct string *t)
  return 1;
 }
 
+void print_int(int d)
+{printf("%d\n", d);
+}
+
 void print(struct string *s)
 {int i; unsigned char *p=s->chars;
  for(i=0;i<s->length;i++,p++) putchar(*p);

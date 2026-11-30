@@ -122,7 +122,7 @@ int main(int argc, char** argv) {
 
   fprintf(out, "section .text\n");
   fprintf(out, "global tigermain\n");
-  fprintf(out, "extern print, flush, getchar, ord, chr, size, substring, concat, not, exit, initArray, allocRecord, stringEqual\n");
+  fprintf(out, "extern print, flush, getchar, ord, chr, size, substring, concat, not, exit, initArray, allocRecord, stringEqual, print_int\n");
 
   main_emit_frags(out, frags);
 
